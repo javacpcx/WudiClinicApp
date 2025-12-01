@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Wudi Clinic | Booking System</title>
+
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+            background-color: #f3f4f6;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        .fade-in {
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo } = React;
+
+        // =========================================================================
+        // 🔧 設定區 (CONFIGURATION)
+        // 已保留您的 API URL
+        // =========================================================================
+        const API_URL = "https://script.google.com/macros/s/AKfycbxvigzntPu2R26TriY0l3xbKEfVMwrKfuztBDScu9r8dt02Rhw5HOov6YTqBHCPFYrfzw/exec";
+        // =========================================================================
+
+        // --- Data & Helpers (Global) ---
+        const TRANSLATIONS = {
+            en: {
+                app_name: "Wudi Clinic",
+                beta: "Beta App",
+                step1_title: "What service do you need?",
+                step1_desc: "Choose your treatment",
+                step2_title: "Choose your practitioner",
+                step2_desc: "Experts in",
+                step3_title_date: "1. Select Date",
+                step3_title_time: "2. Select Time",
+                step3_no_slots: "No available slots for this day.",
+                step3_try_another: "Please try another date.",
+                step4_title: "Contact Details",
+                step4_desc: "We will send a confirmation",
+                label_firstname: "First Name",
+                label_surname: "Surname",
+                label_phone: "Phone Number",
+                label_dob: "Date of Birth (DD/MM/YYYY)",
+                label_note: "Notes (Optional)",
+                placeholder_note: "e.g. Shoulder pain, First visit...",
+                btn_confirm: "Confirm Booking",
+                success_title: "Booking Successful!",
+                success_desc: "We have received your booking.",
+                booking_code: "Booking ID",
+                label_date: "Date",
+                label_time: "Time",
+                label_doctor: "Doctor",
+                label_service: "Service",
+                btn_home: "Back to Home",
+                weekdays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+                months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+                error_api_missing: "Setup Error: Please update API_URL in code.",
+                error_submit: "Submission failed. Please try again."
+            },
+            zh: {
+                app_name: "無敵診所",
+                beta: "測試版",
+                step1_title: "請問您今天需要什麼服務？",
+                step1_desc: "選擇適合您的療程",
+                step2_title: "選擇您的醫師",
+                step2_desc: "為您篩選出專家：",
+                step3_title_date: "1. 選擇日期",
+                step3_title_time: "2. 選擇時間",
+                step3_no_slots: "這位醫師今天沒有門診喔！",
+                step3_try_another: "請嘗試選擇其他日期",
+                step4_title: "填寫聯絡資料",
+                step4_desc: "我們將發送預約確認給您",
+                label_firstname: "名字 (First Name)",
+                label_surname: "姓氏 (Surname)",
+                label_phone: "聯絡電話",
+                label_dob: "出生年月日 (DD/MM/YYYY)",
+                label_note: "備註事項 (選填)",
+                placeholder_note: "例如：肩膀痠痛、第一次看診...",
+                btn_confirm: "確認預約",
+                success_title: "預約成功！",
+                success_desc: "我們已收到您的掛號資訊。",
+                booking_code: "預約代碼",
+                label_date: "日期",
+                label_time: "時間",
+                label_doctor: "醫師",
+                label_service: "項目",
+                btn_home: "回到首頁",
+                weekdays: ['日', '一', '二', '三', '四', '五', '六'],
+                months: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
+                error_api_missing: "設定錯誤：請在程式碼中填入 API_URL。",
+                error_submit: "預約失敗，請稍後再試。"
+            }
+        };
+
+        const SERVICES = [
+            { id: 'physio', name: '物理治療', en: 'Physio', icon: '🦴', color: 'bg-blue-100 text-blue-600' },
+            { id: 'acupuncture', name: '針灸治療', en: 'Acupuncture', icon: '📌', color: 'bg-purple-100 text-purple-600' },
+            { id: 'massage', name: '專業按摩', en: 'Massage', icon: '💆', color: 'bg-amber-100 text-amber-600' }
+        ];
+
+        const DOCTORS = [
+            { id: 'wudi', name: 'Wudi', role_zh: '中醫師', role_en: 'TCM Doctor', services: ['acupuncture'], image: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Wudi' },
+            { id: 'luisa', name: 'Luisa', role_zh: '中醫師', role_en: 'TCM Doctor', services: ['acupuncture'], image: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Luisa' },
+            { id: 'rocky', name: 'Rocky', role_zh: '中醫師', role_en: 'TCM Doctor', services: ['acupuncture'], image: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Rocky' },
+            { id: 'bill', name: 'Bill', role_zh: '按摩治療師', role_en: 'Massage Therapist', services: ['massage'], image: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Bill' },
+            { id: 'belle', name: 'Belle', role_zh: '物理治療師', role_en: 'Physiotherapist', services: ['physio'], image: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Belle' },
+            { id: 'gavin', name: 'Gavin', role_zh: '物理治療師', role_en: 'Physiotherapist', services: ['physio'], image: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Gavin' },
+            { id: 'kevin', name: 'Kevin', role_zh: '物理治療師', role_en: 'Physiotherapist', services: ['physio'], image: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Kevin' }
+        ];
+
+        const getDoctorSchedule = (doctorId, date) => {
+            const day = date.getDay();
+            const fullDaySlots = ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00'];
+            const morningSlots = ['09:00', '10:00', '11:00'];
+            switch (doctorId) {
+                case 'wudi': return day === 0 ? morningSlots : fullDaySlots;
+                case 'luisa': return (day >= 2 && day <= 6) ? fullDaySlots : [];
+                case 'rocky': return (day === 5 || day === 6) ? fullDaySlots : (day === 0 ? morningSlots : []);
+                case 'bill': return (day === 0 || day === 6) ? fullDaySlots : [];
+                default: return (day >= 2 && day <= 6) ? fullDaySlots : [];
+            }
+        };
+
+        const formatDisplayDate = (date) => {
+            if (!date) return '';
+            const d = date.getDate().toString().padStart(2, '0');
+            const m = (date.getMonth() + 1).toString().padStart(2, '0');
+            const y = date.getFullYear();
+            return `${d}/${m}/${y}`;
+        };
+
+        const formatBackendDate = (date) => {
+            const year = date.getFullYear();
+            const month = (date.getMonth() + 1).toString().padStart(2, '0');
+            const day = date.getDate().toString().padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        };
+
+        // --- Icons ---
+        const ChevronLeft = ({ size = 24, className = "", onClick }) => (<svg onClick={onClick} xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m15 18-6-6 6-6" /></svg>);
+        const ChevronRight = ({ size = 24, className = "", onClick }) => (<svg onClick={onClick} xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m9 18 6-6-6-6" /></svg>);
+        const CheckCircle = ({ size = 24, className = "" }) => (<svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><path d="m9 11 3 3L22 4" /></svg>);
+        const Star = ({ size = 24, fill = "none", className = "" }) => (<svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" /></svg>);
+        const Info = ({ size = 24, className = "" }) => (<svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></svg>);
+        const Globe = ({ size = 20, className = "" }) => (<svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="10" /><line x1="2" x2="22" y1="12" y2="12" /><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" /></svg>);
+
+        // --- SUB-COMPONENTS (Moved outside App to fix input focus issues) ---
+
+        const Header = ({ step, setStep, t, lang, toggleLang }) => (
+            <div className="bg-white shadow-sm px-4 py-4 flex items-center justify-between sticky top-0 z-50">
+                <div className="flex items-center gap-2">
+                    {step > 1 && step < 6 && (
+                        <button onClick={() => setStep(step - 1)} className="p-1 rounded-full hover:bg-gray-100">
+                            <ChevronLeft size={24} className="text-gray-600 cursor-pointer" />
+                        </button>
+                    )}
+                    <h1 className="text-xl font-bold text-purple-700 flex items-center gap-2">
+                        <span className="text-2xl">🌿</span> {t.app_name}
+                    </h1>
+                </div>
+                <div className="flex items-center gap-2">
+                    <button onClick={toggleLang} className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-gray-100 text-gray-700 text-sm font-medium hover:bg-gray-200 transition-colors">
+                        <Globe size={16} />
+                        {lang === 'en' ? 'EN' : '中文'}
+                    </button>
+                </div>
+            </div>
+        );
+
+        const ServiceSelection = ({ t, lang, handleServiceSelect }) => (
+            <div className="fade-in p-4">
+                <h2 className="text-xl font-bold mb-2">{t.step1_title}</h2>
+                <p className="text-gray-500 mb-6">{t.step1_desc}</p>
+                <div className="grid gap-4">
+                    {SERVICES.map(service => (
+                        <button key={service.id} onClick={() => handleServiceSelect(service)} className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex items-center gap-4 hover:border-purple-300 transition-all active:scale-95 text-left">
+                            <div className={`w-14 h-14 rounded-full flex items-center justify-center text-2xl ${service.color}`}>
+                                {service.icon}
+                            </div>
+                            <div>
+                                <h3 className="font-bold text-lg text-gray-800">{lang === 'zh' ? service.name : service.en}</h3>
+                            </div>
+                        </button>
+                    ))}
+                </div>
+            </div>
+        );
+
+        const DoctorSelection = ({ t, lang, bookingData, handleDoctorSelect, filteredDoctors }) => (
+            <div className="fade-in p-4">
+                <h2 className="text-xl font-bold mb-2">{t.step2_title}</h2>
+                <p className="text-gray-500 mb-6">{t.step2_desc} {lang === 'zh' ? bookingData.service.name : bookingData.service.en}</p>
+                <div className="grid grid-cols-2 gap-4">
+                    {filteredDoctors.map(doctor => (
+                        <button key={doctor.id} onClick={() => handleDoctorSelect(doctor)} className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex flex-col items-center gap-3 hover:border-purple-300 transition-all active:scale-95">
+                            <img src={doctor.image} alt={doctor.name} className="w-20 h-20 rounded-full bg-gray-50" />
+                            <div className="text-center">
+                                <h3 className="font-bold text-gray-800">{doctor.name}</h3>
+                                <p className="text-xs text-gray-500">{lang === 'zh' ? doctor.role_zh : doctor.role_en}</p>
+                                <div className="flex items-center justify-center mt-1 text-yellow-500 text-xs gap-0.5">
+                                    <Star size={12} fill="currentColor" /> 5.0
+                                </div>
+                            </div>
+                        </button>
+                    ))}
+                </div>
+            </div>
+        );
+
+        const DateTimeSelection = ({ t, lang, bookingData, handleDateSelect, handleTimeSelect, availableSlots }) => {
+            const [currentMonthDate, setCurrentMonthDate] = useState(new Date());
+
+            const daysInMonth = (date) => new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+            const firstDayOfMonth = (date) => new Date(date.getFullYear(), date.getMonth(), 1).getDay();
+
+            const handlePrevMonth = () => {
+                const newDate = new Date(currentMonthDate);
+                newDate.setMonth(newDate.getMonth() - 1);
+                if (newDate >= new Date().setMonth(new Date().getMonth() - 1))
+                    setCurrentMonthDate(newDate);
+            };
+            const handleNextMonth = () => {
+                const newDate = new Date(currentMonthDate);
+                newDate.setMonth(newDate.getMonth() + 1);
+                setCurrentMonthDate(newDate);
+            };
+
+            const renderCalendarDays = () => {
+                const totalDays = daysInMonth(currentMonthDate);
+                const startDay = firstDayOfMonth(currentMonthDate);
+                const days = [];
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+
+                for (let i = 0; i < startDay; i++) {
+                    days.push(<div key={`empty-${i}`} className="h-10"></div>);
+                }
+
+                for (let i = 1; i <= totalDays; i++) {
+                    const dateToCheck = new Date(currentMonthDate.getFullYear(), currentMonthDate.getMonth(), i);
+                    const isToday = dateToCheck.getTime() === today.getTime();
+                    const isSelected = bookingData.date && dateToCheck.toDateString() === bookingData.date.toDateString();
+                    const isPast = dateToCheck < today;
+
+                    days.push(
+                        <button
+                            key={i}
+                            disabled={isPast}
+                            onClick={() => handleDateSelect(dateToCheck)}
+                            className={`h-10 w-10 mx-auto flex items-center justify-center rounded-full text-sm font-medium transition-all
+                                ${isSelected ? 'bg-purple-600 text-white shadow-md' : 'text-gray-700 hover:bg-purple-50'}
+                                ${isToday && !isSelected ? 'border border-purple-600 text-purple-600' : ''}
+                                ${isPast ? 'text-gray-300 cursor-not-allowed hover:bg-transparent' : ''}
+                            `}
+                        >
+                            {i}
+                        </button>
+                    );
+                }
+                return days;
+            };
+
+            return (
+                <div className="fade-in p-4 pb-24">
+                    <div className="bg-white p-4 rounded-2xl shadow-sm mb-6">
+                        <div className="flex items-center gap-3">
+                            <img src={bookingData.doctor.image} className="w-12 h-12 rounded-full" />
+                            <div>
+                                <h3 className="font-bold text-gray-800">{bookingData.doctor.name}</h3>
+                                <p className="text-xs text-gray-500">{lang === 'zh' ? bookingData.service.name : bookingData.service.en}</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <h2 className="text-lg font-bold mb-4">{t.step3_title_date}</h2>
+                    <div className="bg-white rounded-2xl shadow-sm p-4 mb-6">
+                        <div className="flex items-center justify-between mb-4">
+                            <button onClick={handlePrevMonth} className="p-1 hover:bg-gray-100 rounded-full"><ChevronLeft size={20} /></button>
+                            <span className="font-bold text-gray-800">
+                                {t.months[currentMonthDate.getMonth()]} {currentMonthDate.getFullYear()}
+                            </span>
+                            <button onClick={handleNextMonth} className="p-1 hover:bg-gray-100 rounded-full"><ChevronRight size={20} /></button>
+                        </div>
+                        <div className="grid grid-cols-7 text-center mb-2">
+                            {t.weekdays.map(d => <div key={d} className="text-xs text-gray-400 font-medium">{d}</div>)}
+                        </div>
+                        <div className="grid grid-cols-7 gap-y-2">
+                            {renderCalendarDays()}
+                        </div>
+                    </div>
+
+                    {bookingData.date && (
+                        <div className="fade-in">
+                            <h2 className="text-lg font-bold mb-4">{t.step3_title_time}</h2>
+                            {availableSlots.length > 0 ? (
+                                <div className="grid grid-cols-3 gap-3">
+                                    {availableSlots.map(time => (
+                                        <button
+                                            key={time}
+                                            onClick={() => handleTimeSelect(time)}
+                                            className="py-3 rounded-lg border border-purple-100 bg-purple-50 text-purple-700 font-medium hover:bg-purple-600 hover:text-white transition-colors"
+                                        >
+                                            {time}
+                                        </button>
+                                    ))}
+                                </div>
+                            ) : (
+                                <div className="bg-gray-100 p-6 rounded-xl text-center text-gray-500">
+                                    <Info className="mx-auto mb-2 text-gray-400" />
+                                    <p>{t.step3_no_slots}</p>
+                                    <p className="text-xs mt-1">{t.step3_try_another}</p>
+                                </div>
+                            )}
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const ContactForm = ({ t, lang, bookingData, setBookingData, handleSubmit }) => (
+            <div className="fade-in p-4">
+                <h2 className="text-xl font-bold mb-2">{t.step4_title}</h2>
+                <p className="text-gray-500 mb-6">{t.step4_desc}</p>
+
+                <div className="bg-purple-50 p-4 rounded-xl mb-6 flex gap-4 items-start">
+                    <div className="bg-white p-2 rounded-lg text-center min-w-[80px]">
+                        <span className="block text-xs text-gray-500 mb-1">{bookingData.time}</span>
+                        <span className="block font-bold text-purple-700 text-sm">{formatDisplayDate(bookingData.date)}</span>
+                    </div>
+                    <div>
+                        <h3 className="font-bold text-gray-800">{lang === 'zh' ? bookingData.service.name : bookingData.service.en}</h3>
+                        <p className="text-sm text-gray-600">{t.label_doctor}: {bookingData.doctor.name}</p>
+                    </div>
+                </div>
+
+                <div className="space-y-4">
+                    <div className="flex gap-4">
+                        <div className="flex-1">
+                            <label className="block text-sm font-medium text-gray-700 mb-1">{t.label_firstname}</label>
+                            <input
+                                type="text"
+                                className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none"
+                                value={bookingData.user.firstName}
+                                onChange={e => setBookingData({ ...bookingData, user: { ...bookingData.user, firstName: e.target.value } })}
+                            />
+                        </div>
+                        <div className="flex-1">
+                            <label className="block text-sm font-medium text-gray-700 mb-1">{t.label_surname}</label>
+                            <input
+                                type="text"
+                                className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none"
+                                value={bookingData.user.surname}
+                                onChange={e => setBookingData({ ...bookingData, user: { ...bookingData.user, surname: e.target.value } })}
+                            />
+                        </div>
+                    </div>
+
+                    <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">{t.label_phone}</label>
+                        <input
+                            type="tel"
+                            className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none"
+                            value={bookingData.user.phone}
+                            onChange={e => setBookingData({ ...bookingData, user: { ...bookingData.user, phone: e.target.value } })}
+                        />
+                    </div>
+
+                    <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">{t.label_dob}</label>
+                        <input
+                            type="date"
+                            className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none"
+                            value={bookingData.user.dob}
+                            onChange={e => setBookingData({ ...bookingData, user: { ...bookingData.user, dob: e.target.value } })}
+                        />
+                    </div>
+
+                    <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">{t.label_note}</label>
+                        <textarea
+                            className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none h-24"
+                            placeholder={t.placeholder_note}
+                            value={bookingData.user.note}
+                            onChange={e => setBookingData({ ...bookingData, user: { ...bookingData.user, note: e.target.value } })}
+                        ></textarea>
+                    </div>
+                </div>
+
+                <button
+                    onClick={handleSubmit}
+                    disabled={!bookingData.user.firstName || !bookingData.user.surname || !bookingData.user.phone || !bookingData.user.dob}
+                    className="w-full mt-8 bg-purple-600 text-white py-4 rounded-xl font-bold shadow-lg shadow-purple-200 disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 transition-all"
+                >
+                    {t.btn_confirm}
+                </button>
+            </div>
+        );
+
+        const Loading = () => (
+            <div className="h-[80vh] flex flex-col items-center justify-center fade-in">
+                <div className="w-12 h-12 border-4 border-purple-200 border-t-purple-600 rounded-full animate-spin mb-4"></div>
+                <p className="text-gray-500 text-sm">Processing booking...</p>
+            </div>
+        );
+
+        const Success = ({ t, lang, finalBookingId, bookingData, setBookingData, setStep }) => (
+            <div className="h-[80vh] flex flex-col items-center justify-center p-6 text-center fade-in">
+                <div className="w-20 h-20 bg-green-100 text-green-500 rounded-full flex items-center justify-center mb-6">
+                    <CheckCircle size={40} />
+                </div>
+                <h2 className="text-2xl font-bold text-gray-800 mb-2">{t.success_title}</h2>
+                <p className="text-gray-500 mb-8">{t.success_desc}</p>
+
+                <div className="bg-white w-full max-w-sm rounded-2xl shadow-lg border border-gray-100 overflow-hidden">
+                    <div className="bg-purple-600 p-4 text-white text-left">
+                        <p className="text-sm opacity-90">{t.booking_code}</p>
+                        <p className="text-xl font-mono tracking-wider">{finalBookingId || "#PENDING"}</p>
+                    </div>
+                    <div className="p-6 space-y-4 text-left">
+                        <div className="flex justify-between border-b border-gray-100 pb-2">
+                            <span className="text-gray-500">{t.label_date}</span>
+                            <span className="font-bold text-gray-800">{formatDisplayDate(bookingData.date)}</span>
+                        </div>
+                        <div className="flex justify-between border-b border-gray-100 pb-2">
+                            <span className="text-gray-500">{t.label_time}</span>
+                            <span className="font-bold text-gray-800">{bookingData.time}</span>
+                        </div>
+                        <div className="flex justify-between border-b border-gray-100 pb-2">
+                            <span className="text-gray-500">{t.label_doctor}</span>
+                            <span className="font-bold text-gray-800">{bookingData.doctor?.name}</span>
+                        </div>
+                        <div className="flex justify-between">
+                            <span className="text-gray-500">{t.label_service}</span>
+                            <span className="font-bold text-gray-800">{lang === 'zh' ? bookingData.service?.name : bookingData.service?.en}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <button
+                    onClick={() => {
+                        setBookingData({ service: null, doctor: null, date: null, time: null, user: { firstName: '', surname: '', phone: '', dob: '', note: '' } });
+                        setStep(1);
+                    }}
+                    className="mt-8 text-purple-600 font-medium hover:underline"
+                >
+                    {t.btn_home}
+                </button>
+            </div>
+        );
+
+        // --- MAIN APP COMPONENT ---
+
+        const App = () => {
+            const [lang, setLang] = useState('en');
+            const [step, setStep] = useState(1);
+            const [finalBookingId, setFinalBookingId] = useState(null);
+            const t = TRANSLATIONS[lang];
+
+            const [bookingData, setBookingData] = useState({
+                service: null,
+                doctor: null,
+                date: null,
+                time: null,
+                user: { firstName: '', surname: '', phone: '', dob: '', note: '' }
+            });
+
+            const toggleLang = () => setLang(prev => prev === 'en' ? 'zh' : 'en');
+            const handleServiceSelect = (service) => { setBookingData({ ...bookingData, service }); setStep(2); };
+            const handleDoctorSelect = (doctor) => { setBookingData({ ...bookingData, doctor }); setStep(3); };
+            const handleDateSelect = (date) => { setBookingData({ ...bookingData, date, time: null }); };
+            const handleTimeSelect = (time) => { setBookingData({ ...bookingData, time }); setStep(4); };
+
+            const handleSubmit = async () => {
+                if (API_URL === "YOUR_WEB_APP_URL_HERE") {
+                    alert(t.error_api_missing);
+                    return;
+                }
+                setStep(5);
+                const payload = {
+                    date: formatBackendDate(bookingData.date),
+                    time: bookingData.time,
+                    service: bookingData.service,
+                    doctor: bookingData.doctor,
+                    user: bookingData.user
+                };
+                try {
+                    const response = await fetch(API_URL, {
+                        method: "POST",
+                        body: JSON.stringify(payload)
+                    });
+                    const result = await response.json();
+                    if (result.result === "success") {
+                        setFinalBookingId(result.bookingId);
+                        setStep(6);
+                    } else {
+                        alert("API Error: " + result.message);
+                        setStep(4);
+                    }
+                } catch (error) {
+                    console.error("Submission error:", error);
+                    alert(t.error_submit + "\n(" + error.toString() + ")");
+                    setStep(4);
+                }
+            };
+
+            const filteredDoctors = useMemo(() => {
+                if (!bookingData.service) return [];
+                return DOCTORS.filter(doc => doc.services.includes(bookingData.service.id));
+            }, [bookingData.service]);
+
+            const availableSlots = useMemo(() => {
+                if (!bookingData.doctor || !bookingData.date) return [];
+                return getDoctorSchedule(bookingData.doctor.id, bookingData.date);
+            }, [bookingData.doctor, bookingData.date]);
+
+            return (
+                <div className="max-w-md mx-auto min-h-screen bg-gray-50 shadow-xl overflow-hidden relative">
+                    <Header step={step} setStep={setStep} t={t} lang={lang} toggleLang={toggleLang} />
+
+                    <div className="pb-10">
+                        {step === 1 && <ServiceSelection t={t} lang={lang} handleServiceSelect={handleServiceSelect} />}
+                        {step === 2 && <DoctorSelection t={t} lang={lang} bookingData={bookingData} handleDoctorSelect={handleDoctorSelect} filteredDoctors={filteredDoctors} />}
+                        {step === 3 && <DateTimeSelection t={t} lang={lang} bookingData={bookingData} handleDateSelect={handleDateSelect} handleTimeSelect={handleTimeSelect} availableSlots={availableSlots} />}
+                        {step === 4 && <ContactForm t={t} lang={lang} bookingData={bookingData} setBookingData={setBookingData} handleSubmit={handleSubmit} />}
+                        {step === 5 && <Loading />}
+                        {step === 6 && <Success t={t} lang={lang} finalBookingId={finalBookingId} bookingData={bookingData} setBookingData={setBookingData} setStep={setStep} />}
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+
+</html>
