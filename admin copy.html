@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wudi Admin | 診所後台管理</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: -apple-system, system-ui, sans-serif;
+            background: #f3f4f6;
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // ==========================================
+        // 🔧 請在此填入您的 API 網址
+        const API_URL = "https://script.google.com/macros/s/AKfycbxvigzntPu2R26TriY0l3xbKEfVMwrKfuztBDScu9r8dt02Rhw5HOov6YTqBHCPFYrfzw/exec";
+        // ==========================================
+
+        const AdminApp = () => {
+            const [isLoggedIn, setIsLoggedIn] = useState(false);
+            const [password, setPassword] = useState("");
+            const [bookings, setBookings] = useState([]);
+            const [loading, setLoading] = useState(false);
+            const [activeTab, setActiveTab] = useState('bookings'); // bookings | doctors
+
+            // 登入處理
+            const handleLogin = (e) => {
+                e.preventDefault();
+                if (password === "admin123") { // 簡易密碼
+                    setIsLoggedIn(true);
+                    fetchBookings();
+                } else {
+                    alert("密碼錯誤");
+                }
+            };
+
+            // 讀取資料
+            const fetchBookings = async () => {
+                setLoading(true);
+                try {
+                    const res = await fetch(API_URL);
+                    const json = await res.json();
+                    if (json.status === "success") {
+                        setBookings(json.data);
+                    } else {
+                        alert("讀取失敗: " + json.message);
+                    }
+                } catch (err) {
+                    console.error(err);
+                    alert("連線錯誤，請檢查 API 網址");
+                }
+                setLoading(false);
+            };
+
+            // 格式化日期
+            const formatDate = (isoString) => {
+                if (!isoString) return "";
+                const d = new Date(isoString);
+                return d.toLocaleDateString('zh-TW') + ' ' + d.toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' });
+            };
+
+            if (!isLoggedIn) {
+                return (
+                    <div className="min-h-screen flex items-center justify-center bg-purple-900 p-4">
+                        <div className="bg-white p-8 rounded-2xl shadow-xl w-full max-w-sm fade-in">
+                            <h1 className="text-2xl font-bold text-center text-purple-800 mb-6">Wudi Clinic 後台</h1>
+                            <form onSubmit={handleLogin}>
+                                <div className="mb-4">
+                                    <label className="block text-gray-700 text-sm font-bold mb-2">管理員密碼</label>
+                                    <input
+                                        type="password"
+                                        className="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                                        value={password}
+                                        onChange={e => setPassword(e.target.value)}
+                                        placeholder="請輸入密碼"
+                                    />
+                                </div>
+                                <button className="w-full bg-purple-600 text-white p-3 rounded-lg font-bold hover:bg-purple-700 transition">登入系統</button>
+                                <p className="text-xs text-gray-400 text-center mt-4">預設密碼: admin123</p>
+                            </form>
+                        </div>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="min-h-screen pb-10">
+                    {/* Header */}
+                    <header className="bg-white shadow px-6 py-4 flex justify-between items-center sticky top-0 z-50">
+                        <h1 className="text-xl font-bold text-gray-800 flex items-center gap-2">
+                            <span className="text-purple-600">🛡️</span> 管理中心
+                        </h1>
+                        <button onClick={() => setIsLoggedIn(false)} className="text-sm text-gray-500 hover:text-red-500">登出</button>
+                    </header>
+
+                    {/* Stats */}
+                    <div className="p-6 grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <div className="bg-white p-4 rounded-xl shadow-sm border-l-4 border-purple-500">
+                            <p className="text-gray-500 text-xs font-bold uppercase">總預約數</p>
+                            <p className="text-2xl font-bold text-gray-800">{bookings.length}</p>
+                        </div>
+                        <div className="bg-white p-4 rounded-xl shadow-sm border-l-4 border-green-500">
+                            <p className="text-gray-500 text-xs font-bold uppercase">今日預約</p>
+                            <p className="text-2xl font-bold text-gray-800">
+                                {bookings.filter(b => b.Date === new Date().toISOString().split('T')[0]).length}
+                            </p>
+                        </div>
+                    </div>
+
+                    {/* Content */}
+                    <div className="px-6">
+                        <div className="flex justify-between items-center mb-4">
+                            <h2 className="text-lg font-bold text-gray-700">預約列表</h2>
+                            <button onClick={fetchBookings} className="text-sm bg-gray-200 hover:bg-gray-300 px-3 py-1 rounded-full transition">🔄 重新整理</button>
+                        </div>
+
+                        {loading ? (
+                            <div className="text-center py-10 text-gray-500">資料讀取中...</div>
+                        ) : bookings.length === 0 ? (
+                            <div className="text-center py-10 text-gray-400 bg-white rounded-xl">尚無預約資料</div>
+                        ) : (
+                            <div className="space-y-3">
+                                {bookings.map((booking, idx) => (
+                                    <div key={idx} className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition fade-in">
+                                        <div className="flex justify-between items-start mb-2">
+                                            <div>
+                                                <span className="inline-block bg-purple-100 text-purple-700 text-xs px-2 py-0.5 rounded-full font-bold mb-1">
+                                                    {booking.Service}
+                                                </span>
+                                                <h3 className="font-bold text-lg text-gray-800">{booking.FirstName} {booking.Surname}</h3>
+                                            </div>
+                                            <div className="text-right">
+                                                <div className="text-lg font-bold text-purple-600">{booking.Time}</div>
+                                                <div className="text-xs text-gray-500">{booking.Date}</div>
+                                            </div>
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-2 text-sm text-gray-600 bg-gray-50 p-3 rounded-lg">
+                                            <div><span className="text-gray-400">醫師:</span> {booking.Doctor}</div>
+                                            <div><span className="text-gray-400">電話:</span> {booking.Phone}</div>
+                                            <div><span className="text-gray-400">生日:</span> {booking.DOB}</div>
+                                            <div className="col-span-2"><span className="text-gray-400">備註:</span> {booking.Note || "無"}</div>
+                                        </div>
+                                        <div className="mt-2 text-xs text-gray-400 text-right">
+                                            預約代碼: {booking.BookingID} • 填單時間: {formatDate(booking.SubmissionTime)}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<AdminApp />);
+    </script>
+</body>
+
+</html>
